@@ -2,270 +2,258 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>泰隆小鱼学堂 · 联名大闯关</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>泰隆超级冒险 · 沉浸版</title>
     <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.min.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
     <style>
         :root {
-            --mario-blue: #5C94FC;
-            --tl-orange: #E76D3B;
-            --glass: rgba(255, 255, 255, 0.95);
+            --sky: #5C94FC;
+            --mario-red: #E76D3B;
+            --coin: #FAC129;
+            --brick-dead: #754c24; /* 撞击后变成深色砖块纹理 */
         }
 
-        /* 基础重置 */
-        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-        body { font-family: 'PingFang SC', sans-serif; background: #222; overflow: hidden; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #000; overflow: hidden; font-family: 'PingFang SC', 'Helvetica Neue', sans-serif; }
 
-        #app {
+        #game-container {
             max-width: 450px; margin: 0 auto; height: 100vh;
-            background: var(--mario-blue); position: relative; overflow: hidden;
-            box-shadow: 0 0 40px rgba(0,0,0,0.5);
+            background: var(--sky); position: relative; overflow: hidden;
+            border-left: 2px solid #333; border-right: 2px solid #333;
         }
 
         /* --- 1. 背景视差 (Parallax) --- */
-        .sky-bg {
-            position: absolute; width: 200%; height: 100%;
-            background: url('https://img.icons8.com/color/480/super-mario-cloud.png') repeat-x;
-            background-size: 250px; opacity: 0.4; top: 10%;
-        }
-        .scrolling .sky-bg { animation: bgMove 30s linear infinite; }
-        @keyframes bgMove { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+        .sky-layer { position: absolute; inset: 0; background: url('https://img.icons8.com/color/480/super-mario-cloud.png') repeat-x; background-size: 180px; opacity: 0.4; top: 12%; will-change: transform; }
+        .mountains { position: absolute; inset: 0; background: url('https://img.icons8.com/color/480/mario-mountain.png') repeat-x; background-size: 350px; opacity: 0.6; top: 35%; will-change: transform; }
 
-        /* --- 2. 首页 (精美卡片风格) --- */
-        .scene-home {
-            position: absolute; inset: 0; z-index: 100;
-            background: linear-gradient(180deg, #5C94FC 0%, #fff 80%);
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            padding: 40px;
-        }
-        /* 借用水管马里奥素材概念 */
-        .home-hero { width: 180px; filter: drop-shadow(0 15px 25px rgba(0,0,0,0.2)); animation: heroFloat 3s ease-in-out infinite; }
-        @keyframes heroFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
-
-        .brand-box { text-align: center; margin: 30px 0; }
-        .brand-box h1 { font-size: 34px; color: #333; font-weight: 900; letter-spacing: -1px; }
-        .brand-box span { background: var(--tl-orange); color: #fff; padding: 2px 10px; border-radius: 6px; font-size: 14px; }
-
-        .btn-start {
-            background: var(--tl-orange); color: #fff; border: none; width: 100%;
-            padding: 20px; border-radius: 20px; font-size: 22px; font-weight: 800;
-            box-shadow: 0 10px 0 #b34a21; cursor: pointer; transition: 0.1s;
-        }
-        .btn-start:active { transform: translateY(4px); box-shadow: 0 6px 0 #b34a21; }
-
-        /* --- 3. 游戏过程 --- */
-        .hud-ui {
-            position: absolute; top: 40px; left: 20px; right: 20px; z-index: 50;
-            display: flex; justify-content: space-between; align-items: center;
-        }
-        .coin-counter {
-            background: rgba(0,0,0,0.3); padding: 8px 15px; border-radius: 30px;
-            color: #FFD700; font-weight: bold; display: flex; align-items: center; gap: 8px;
-        }
-        .coin-icon { width: 20px; height: 20px; background: #FFD700; border-radius: 50%; border: 2px solid #fff; }
-
-        .mario-char {
-            position: absolute; bottom: 85px; left: 60px; width: 70px; height: 70px;
-            background-size: contain; background-repeat: no-repeat; z-index: 20;
-            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        }
-        /* 根据素材切换状态 */
-        .status-idle { background-image: url('https://img.icons8.com/fluent/144/super-mario.png'); }
-        .status-jump { background-image: url('https://img.icons8.com/color/144/mario-fly.png'); transform: translateY(-120px); }
-        .status-fail { background-image: url('https://img.icons8.com/color/144/luigi.png'); filter: grayscale(0.5); }
-
-        .obstacle-box {
-            position: absolute; bottom: 200px; width: 60px; height: 60px;
-            background: #FFD700; border: 4px solid #000; border-radius: 12px;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 32px; font-weight: 900; color: #fff;
-            box-shadow: inset -6px -6px 0 rgba(0,0,0,0.1), 0 10px 20px rgba(0,0,0,0.2);
-        }
-
-        .ground {
-            position: absolute; bottom: 0; width: 200%; height: 85px;
+        .ground-row {
+            position: absolute; bottom: 0; width: 200%; height: 70px;
             background: linear-gradient(180deg, #71C52E 0%, #5BA122 100%);
-            border-top: 6px solid #2D5A0B; z-index: 10;
+            border-top: 5px solid #2D5A0B; z-index: 10;
         }
-        .scrolling .ground { animation: bgMove 1s linear infinite; }
 
-        /* --- 4. 答题面板 (Dribbble 磨砂风格) --- */
-        .quiz-panel {
-            position: absolute; bottom: 25px; left: 15px; right: 15px;
-            background: var(--glass); backdrop-filter: blur(15px);
-            border-radius: 35px; padding: 30px 25px; z-index: 150;
-            box-shadow: 0 20px 50px rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.4);
+        /* --- 2. 动态物体 --- */
+        .mario {
+            position: absolute; bottom: 70px; left: 60px; width: 64px; height: 64px;
+            background: url('https://img.icons8.com/fluent/144/super-mario.png') center/contain no-repeat;
+            z-index: 50; will-change: transform;
+            transition: transform 0.1s linear;
         }
-        .q-title { font-size: 20px; font-weight: 800; color: #333; line-height: 1.5; margin-bottom: 25px; }
-        .opt-item {
-            background: #fff; border: 2px solid #eee; padding: 18px; margin-top: 12px;
-            border-radius: 20px; font-weight: bold; font-size: 16px; width: 100%;
-            text-align: left; transition: 0.2s; cursor: pointer;
-        }
-        .opt-item.correct { background: #E8F5E9; border-color: #4CAF50; color: #2E7D32; }
-        .opt-item.wrong { background: #FFEBEE; border-color: #F44336; color: #C62828; }
+        .mario.running { animation: mario-walk 0.25s steps(2) infinite; }
+        .mario.jumping { background-image: url('https://img.icons8.com/color/144/mario-fly.png'); transition: transform 0.35s cubic-bezier(0.18, 0.89, 0.32, 1.28); }
 
-        /* --- 5. 结果页 (勋章风格) --- */
-        .scene-result {
-            position: absolute; inset: 0; z-index: 200; background: #fff;
-            display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px;
-        }
-        .medal-box {
-            width: 140px; height: 140px; background: #FFD700; border-radius: 40px;
+        @keyframes mario-walk { from { transform: translate3d(0,0,0) scaleX(1); } to { transform: translate3d(0,-2px,0) scaleX(1.02); } }
+
+        .brick {
+            position: absolute; bottom: 230px; width: 56px; height: 56px;
+            background: var(--coin); border: 4px solid #000; border-radius: 6px;
             display: flex; align-items: center; justify-content: center;
-            font-size: 70px; font-weight: 900; color: #fff; transform: rotate(-8deg);
-            box-shadow: 0 20px 40px rgba(255,215,0,0.3); margin-bottom: 30px;
+            font-size: 32px; font-weight: 900; color: #fff; z-index: 40;
+            box-shadow: inset -4px -4px 0 rgba(0,0,0,0.2), 0 10px 15px rgba(0,0,0,0.1);
+            will-change: transform;
         }
+        .brick.used { background: var(--brick-dead); color: transparent; animation: brick-hit 0.3s ease; }
+        .brick::after { content: '?'; visibility: visible; }
+        .brick.used::after { content: ''; }
+
+        @keyframes brick-hit { 0% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -25px, 0); } 100% { transform: translate3d(0, 0, 0); } }
+
+        .coin-fx {
+            position: absolute; width: 32px; height: 32px;
+            background: url('https://img.icons8.com/color/48/coin.png') no-repeat center/contain;
+            z-index: 45; animation: coin-fly 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+        @keyframes coin-fly {
+            0% { transform: translate3d(0, 0, 0); opacity: 1; }
+            40% { transform: translate3d(0, -120px, 0) scale(1.4); }
+            100% { transform: translate3d(30px, -80px, 0) scale(0.8); opacity: 0; }
+        }
+
+        /* --- 3. 游戏化答题框 --- */
+        .quiz-overlay {
+            position: absolute; inset: 0; z-index: 100;
+            background: rgba(0,0,0,0.3); backdrop-filter: blur(2px);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .quiz-box {
+            width: 88%; background: #fff; border: 4px solid #000;
+            padding: 25px; border-radius: 20px; box-shadow: 0 15px 0 rgba(0,0,0,0.2);
+            animation: pop-up 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes pop-up { from { transform: scale(0.8) translateY(50px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+
+        .opt-btn {
+            display: block; width: 100%; padding: 16px; margin-top: 12px;
+            background: #f8f9fa; border: 3px solid #eee; border-radius: 12px;
+            font-size: 16px; font-weight: bold; text-align: left; cursor: pointer; transition: 0.2s;
+        }
+        .opt-btn:active { transform: scale(0.97); background: #e9ecef; }
+        .opt-btn.correct { background: #4CAF50; color: #fff; border-color: #2E7D32; }
+        .opt-btn.wrong { background: #F44336; color: #fff; border-color: #C62828; animation: shake 0.4s; }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+
+        /* --- HUD --- */
+        .hud { position: absolute; top: 45px; width: 100%; display: flex; justify-content: space-around; color: white; font-weight: 800; z-index: 80; text-shadow: 2px 2px 0 #000; }
+        
+        /* --- 状态控制 --- */
+        .scrolling .ground-row { animation: move-bg 0.8s linear infinite; }
+        .scrolling .sky-layer { animation: move-bg 30s linear infinite; }
+        .scrolling .mountains { animation: move-bg 15s linear infinite; }
+        @keyframes move-bg { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-60px, 0, 0); } }
+
+        .screen { position: absolute; inset: 0; z-index: 200; background: var(--sky); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-shadow: 3px 3px #000; }
+        .pixel-btn { background: #E76D3B; border: 4px solid #fff; padding: 15px 45px; font-size: 24px; font-weight: 800; color: white; border-radius: 15px; cursor: pointer; box-shadow: 0 8px 0 #b34a21; margin-top: 20px; }
+        .pixel-btn:active { transform: translateY(4px); box-shadow: 0 4px 0 #b34a21; }
     </style>
 </head>
 <body>
 
-<div id="app" :class="{ 'scrolling': gameState === 'running' }">
-    <div class="sky-bg"></div>
+<div id="game-container" :class="{ 'scrolling': gameState === 'running' }">
+    <div class="sky-layer"></div>
+    <div class="mountains"></div>
 
-    <transition leave-active-class="animate__animated animate__fadeOutDown">
-        <div v-if="page === 'home'" class="scene-home">
-            <img src="https://img.icons8.com/fluent/240/super-mario.png" class="home-hero">
-            <div class="brand-box">
-                <p>小鱼学堂 × MARIO</p>
-                <h1>金融大冒险</h1>
-                <span>泰隆银行官方出品</span>
-            </div>
-            <button class="btn-start" @click="startGame">立即出发</button>
-        </div>
-    </transition>
+    <div class="hud" v-if="page === 'game'">
+        <div>SCORE<br>{{ score.toString().padStart(5, '0') }}</div>
+        <div>COINS<br>x {{ coins }}</div>
+        <div>LIFE<br>{{ '❤️'.repeat(life) }}</div>
+    </div>
 
-    <div v-if="page === 'game'" class="scene-game">
-        <div class="hud-ui">
-            <div class="coin-counter">
-                <div class="coin-icon"></div>
-                GOLD: {{ score }}
-            </div>
-            <div style="color:white; font-weight:bold; text-shadow:0 2px 4px #000">
-                LIFE: {{ maxErrors - errorCount }}
-            </div>
-        </div>
-
-        <div class="mario-char" :class="marioStatusClass"></div>
+    <div v-if="page === 'game'">
+        <div class="mario" :class="marioClass" :style="marioStyle"></div>
         
-        <div v-if="blockVisible" class="obstacle-box animate__animated animate__fadeInRight" 
-             :style="{ left: blockX + 'px' }">?</div>
+        <div v-if="brickActive" class="brick" :class="{ 'used': brickUsed }" :style="{ transform: `translate3d(${brickX}px, 0, 0)` }"></div>
 
-        <div class="ground"></div>
+        <div v-if="showCoin" class="coin-fx" :style="{ left: '115px', bottom: '270px' }"></div>
 
-        <transition enter-active-class="animate__animated animate__zoomInUp">
-            <div class="quiz-panel" v-if="gameState === 'questioning'">
-                <p class="q-title">{{ currentQ.title }}</p>
+        <div class="ground-row"></div>
+
+        <div class="quiz-overlay" v-if="gameState === 'quiz'">
+            <div class="quiz-box">
+                <p style="font-size: 13px; color: var(--mario-red); font-weight: bold; margin-bottom: 5px;">LEVEL 0{{ currentIdx + 1 }}</p>
+                <h2 style="font-size: 19px; line-height: 1.5; margin-bottom: 20px; color: #333;">{{ currentQ.title }}</h2>
                 <div class="options">
-                    <button 
-                        v-for="(opt, i) in currentQ.options" :key="i"
-                        class="opt-item" :class="getBtnClass(i)"
-                        @click="submitAnswer(i)"
-                    >
+                    <button v-for="(opt, i) in currentQ.options" :key="i"
+                            class="opt-btn" :class="getBtnClass(i)" @click="submitAnswer(i)">
                         {{ opt }}
                     </button>
                 </div>
             </div>
-        </transition>
+        </div>
     </div>
 
-    <div v-if="page === 'result'" class="scene-result">
-        <div class="medal-box animate__animated animate__rotateIn">
-            {{ finalGrade }}
-        </div>
-        <h2 style="font-size:28px; font-weight:900; margin-bottom:10px;">{{ isWin ? '完美通关！' : '还需努力' }}</h2>
-        <p style="color:#666; margin-bottom:40px;">本次探险共获得 {{ score }} 枚金币</p>
-        <button class="btn-start" @click="page = 'home'">重回首页</button>
+    <div v-if="page === 'home'" class="screen">
+        <h1 style="font-size: 42px; text-align: center;">LITTLE FISH<br>ADVENTURE</h1>
+        <img src="https://img.icons8.com/fluent/144/super-mario.png" style="margin: 25px 0;">
+        <button class="pixel-btn" @click="startGame">PRESS START</button>
+    </div>
+
+    <div v-if="page === 'result'" class="screen">
+        <h1 style="font-size: 32px;">{{ isWin ? 'MISSION COMPLETE!' : 'GAME OVER' }}</h1>
+        <div style="font-size: 20px; margin: 25px 0;">FINAL SCORE: {{ score }}</div>
+        <button class="pixel-btn" @click="page = 'home'">RETRY</button>
     </div>
 </div>
 
 <script>
 new Vue({
-    el: '#app',
+    el: '#game-container',
     data: {
         page: 'home',
         gameState: 'idle',
-        // 模拟题目
-        questions: [
-            { title: '泰隆银行的核心价值观中，哪项排在首位？', options: ['诚信', '快捷', '规模'], answer: 0 },
-            { title: '马里奥顶开“问号方块”通常会获得？', options: ['金币或道具', '直接过关', '陷阱'], answer: 0 },
-            { title: '泰隆“小鱼”代表的是哪一类客户群体？', options: ['大型国企', '小微企业与创客', '跨国公司'], answer: 1 }
-        ],
-        currentIdx: 0,
         score: 0,
-        errorCount: 0,
-        maxErrors: 2,
-        
-        // 物理引擎变量
-        blockX: 500,
-        blockVisible: false,
+        coins: 0,
+        life: 3,
+        currentIdx: 0,
+
+        // 物理变量优化
+        brickX: 600, // 初始位置更远，增加出现前的等待感
+        brickActive: false,
+        brickUsed: false,
+        marioY: 0,
         isJumping: false,
-        answered: false,
+        showCoin: false,
+        
         selectedIdx: null,
-        isWin: false
+        isWin: false,
+
+        questions: [
+            { title: '泰隆银行服务的核心定位是？', options: ['专做大中型企业', '致力于小微企业服务', '只负责海外投资'], answer: 1 },
+            { title: '马里奥获得“无敌星”后会发生什么？', options: ['身体闪烁且免疫伤害', '直接飞向终点', '获得无限金币'], answer: 0 },
+            { title: '泰隆银行“三不”原则中，哪项属于行为准则？', options: ['不接受客户宴请', '不准上班迟到', '不准穿奇装异服'], answer: 0 }
+        ]
     },
     computed: {
         currentQ() { return this.questions[this.currentIdx]; },
-        marioStatusClass() {
-            if (this.errorCount >= this.maxErrors) return 'status-fail';
-            return this.isJumping ? 'status-jump' : 'status-idle';
-        },
-        finalGrade() {
-            if (this.score >= 30) return 'S';
-            if (this.score >= 20) return 'A';
-            return 'B';
-        }
+        marioClass() { return { 'running': this.gameState === 'running', 'jumping': this.isJumping }; },
+        marioStyle() { return { transform: `translate3d(0, -${this.marioY}px, 0)` }; }
     },
     methods: {
         startGame() {
             this.page = 'game';
-            this.currentIdx = 0;
             this.score = 0;
-            this.errorCount = 0;
-            this.runGameLoop();
+            this.coins = 0;
+            this.life = 3;
+            this.currentIdx = 0;
+            this.resetLevel();
         },
-        runGameLoop() {
+        resetLevel() {
             this.gameState = 'running';
-            this.blockVisible = true;
-            this.blockX = 500;
-            this.answered = false;
+            this.brickActive = true;
+            this.brickUsed = false;
+            this.brickX = 500; // 重置到远端
             this.selectedIdx = null;
             this.tick();
         },
         tick() {
             if (this.gameState !== 'running') return;
-            this.blockX -= 7; // 移动速度
-            if (this.blockX <= 90) {
-                this.gameState = 'questioning';
+            
+            // 核心优化：速度从之前的 8 降到 4，让砖块滑入更自然
+            this.brickX -= 4; 
+            
+            // 碰撞检测：砖块中心到达马里奥正上方（100px左右）
+            if (this.brickX <= 100) {
+                this.gameState = 'quiz';
             } else {
                 requestAnimationFrame(this.tick);
             }
         },
         submitAnswer(i) {
-            if (this.answered) return;
-            this.answered = true;
+            if (this.selectedIdx !== null) return;
             this.selectedIdx = i;
-            
+
             if (i === this.currentQ.answer) {
-                this.score += 10;
-                this.isJumping = true; // 对应素材图中马里奥跳跃顶砖块
-                setTimeout(() => { 
-                    this.isJumping = false; 
-                    this.nextQuestion();
+                // 动作反馈：顶砖块！
+                this.isJumping = true;
+                this.marioY = 155; 
+                
+                setTimeout(() => {
+                    this.brickUsed = true;
+                    this.showCoin = true;
+                    this.score += 500;
+                    this.coins += 1;
+                }, 150);
+
+                setTimeout(() => {
+                    this.marioY = 0; 
+                    this.isJumping = false;
+                    this.showCoin = false;
+                    this.nextStep();
                 }, 700);
             } else {
-                this.errorCount++;
+                this.life--;
                 setTimeout(() => {
-                    if (this.errorCount >= this.maxErrors) this.endGame(false);
-                    else this.nextQuestion();
+                    if (this.life <= 0) this.endGame(false);
+                    else this.nextStep();
                 }, 1000);
             }
         },
-        nextQuestion() {
+        nextStep() {
             if (this.currentIdx < this.questions.length - 1) {
                 this.currentIdx++;
-                this.runGameLoop();
+                // 优化：给用户 1 秒钟的喘息时间，再开始下一关的背景滚动
+                setTimeout(() => {
+                    this.resetLevel();
+                }, 800);
             } else {
                 this.endGame(true);
             }
@@ -273,6 +261,7 @@ new Vue({
         endGame(win) {
             this.isWin = win;
             this.page = 'result';
+            this.gameState = 'idle';
         },
         getBtnClass(i) {
             if (this.selectedIdx === null) return '';
